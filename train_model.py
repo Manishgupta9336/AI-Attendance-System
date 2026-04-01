@@ -1,52 +1,45 @@
-import cv2
 import os
+import cv2
 import numpy as np
 import pickle
 
 dataset_path = "dataset"
-model_path = "model/face_model.yml"
-label_map_path = "model/labels.pkl"
 
 faces = []
 labels = []
-label_map = {}
+label_ids = {}
+current_id = 0
 
-current_label = 0
+for root, dirs, files in os.walk(dataset_path):
+    for dir_name in dirs:
+        label = dir_name
+        label_ids[label] = current_id
+        path = os.path.join(dataset_path, dir_name)
 
-for person_name in os.listdir(dataset_path):
-    person_folder = os.path.join(dataset_path, person_name)
+        for file in os.listdir(path):
+            img_path = os.path.join(path, file)
 
-    if not os.path.isdir(person_folder):
-        continue
+            img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
+            if img is None:
+                continue
 
-    label_map[current_label] = person_name
+            img = cv2.resize(img, (200, 200))
 
-    for image_name in os.listdir(person_folder):
-        img_path = os.path.join(person_folder, image_name)
-        img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
-        img = cv2.resize(img, (200, 200))
+            faces.append(img)
+            labels.append(current_id)
 
+        current_id += 1
 
-        if img is None:
-            continue
-
-        faces.append(img)
-        labels.append(current_label)
-
-    current_label += 1
-
-faces = np.array(faces)
-labels = np.array(labels)
-
+# Train model
 recognizer = cv2.face.LBPHFaceRecognizer_create()
-recognizer.train(faces, labels)
+recognizer.train(faces, np.array(labels))
 
+# Save model
 os.makedirs("model", exist_ok=True)
-recognizer.save(model_path)
+recognizer.save("model/face_model.yml")
 
-# save label map
-with open(label_map_path, "wb") as f:
-    pickle.dump(label_map, f)
+with open("model/labels.pkl", "wb") as f:
+    pickle.dump(label_ids, f)
 
-print("✅ Model trained for multiple users")
-print("Label Map:", label_map)
+print("Training Complete")
+print("Labels:", label_ids)
